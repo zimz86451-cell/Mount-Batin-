@@ -1,0 +1,183 @@
+-- Mount Batin (Safe Version) || TestTeam
+
+-- Load X2ZU UI Library
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/x2zu/OPEN-SOURCE-UI-ROBLOX/refs/heads/main/X2ZU%20UI%20ROBLOX%20OPEN%20SOURCE/DummyUi-leak-by-x2zu/fetching-main/Tools/Framework.luau"))()
+
+-- Buat Window
+local Window = Library:Window({
+    Title = "Mount Batin (Final Safe)  ||  By TestTeam",
+    Desc = "Mueye on top",
+    Icon = 105059922903197,
+    Theme = "Dark",
+    Config = {
+        Keybind = Enum.KeyCode.LeftControl,
+        Size = UDim2.new(0, 520, 0, 420)
+    },
+    CloseUIButton = {
+        Enabled = true,
+        Text = "TestTeam😝"
+    }
+})
+
+-- === Variabel ===
+local loopDirect = false
+local loopSequential = false
+local teleportDelay, resetDelay = 2, 2
+local loopThread = nil
+
+-- Koordinat
+local checkpoints = {
+    Basecamp = Vector3.new(672, 141, 1420 ),
+    CP1 = Vector3.new(349, 118, 1445),
+    CP2 = Vector3.new(289, 194, 1372),
+    CP3 = Vector3.new(189, 266, 1165),
+    CP4 = Vector3.new(310, 186, 944),
+    CP5 = Vector3.new(613, 186, 604),
+    CP6 = Vector3.new(355, 226, 473),
+    CP7 = Vector3.new(-113, 409, 913),
+    Summit = Vector3.new(-905, 642, 875)
+}
+
+local orderSequential = {
+    "Basecamp","CP1","CP2","CP3","CP4","CP5","CP6",
+    "CP7","Summit"
+}
+
+-- Helper update label
+local function setLoopStatusText(labelObj, text)
+    pcall(function()
+        if not labelObj then return end
+        if type(labelObj.Set) == "function" then labelObj:Set(text) return end
+        if type(labelObj.SetTitle) == "function" then labelObj:SetTitle(text) return end
+        if type(labelObj.SetText) == "function" then labelObj:SetText(text) return end
+    end)
+end
+
+-- Teleport aman
+local function safeTeleport(targetPos)
+    local pl = game.Players.LocalPlayer
+    if not pl then return false end
+    local char = pl.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then
+        local waited = 0
+        while waited < 5 do
+            char = pl.Character
+            hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then break end
+            task.wait(0.1)
+            waited += 0.1
+        end
+        if not hrp then return false end
+    end
+    return pcall(function() hrp.CFrame = CFrame.new(targetPos) end)
+end
+
+-- === TAB TELEPORT ===
+local TeleportTab = Window:Tab({Title = "Teleport", Icon = "map"})
+for _, name in ipairs(orderSequential) do
+    TeleportTab:Button({
+        Title = "Teleport ke " .. name,
+        Callback = function() safeTeleport(checkpoints[name]) end,
+    })
+end
+
+-- === TAB LOOP ===
+local LoopTab = Window:Tab({Title = "Loop", Icon = "refresh"})
+local loopStatus = LoopTab:Label({ Title = "Loop Nonaktif ❌" })
+
+LoopTab:Slider({
+    Title = "Teleport Delay (detik)", Min = 1, Max = 5, Value = teleportDelay,
+    Callback = function(val) teleportDelay = val end
+})
+LoopTab:Slider({
+    Title = "Reset Delay (detik)", Min = 1, Max = 5, Value = resetDelay,
+    Callback = function(val) resetDelay = val end
+})
+
+-- Fungsi umum loop
+local function runLoop(mode)
+    loopThread = task.spawn(function()
+        while (mode=="direct" and loopDirect) or (mode=="sequential" and loopSequential) do
+            if mode == "direct" then
+                -- langsung Basecamp → Summit
+                safeTeleport(checkpoints.Basecamp)
+                task.wait(teleportDelay)
+                safeTeleport(checkpoints.Summit)
+                task.wait(teleportDelay)
+            else
+                -- berurutan Basecamp → CP1 … CP7→ Summit
+                for _, cp in ipairs(orderSequential) do
+                    if not loopSequential then break end
+                    safeTeleport(checkpoints[cp])
+                    task.wait(teleportDelay)
+                end
+            end
+
+            -- Reset karakter
+            local pl = game.Players.LocalPlayer
+            pcall(function()
+                if pl and pl.Character then
+                    pl.Character:BreakJoints()
+                end
+            end)
+
+            -- Delay reset
+            local waited = 0
+            while waited < resetDelay and ((mode=="direct" and loopDirect) or (mode=="sequential" and loopSequential)) do
+                task.wait(0.1)
+                waited += 0.1
+            end
+
+            -- Tunggu respawn
+            local waited2 = 0
+            while ((mode=="direct" and loopDirect) or (mode=="sequential" and loopSequential)) and waited2 < 10 do
+                local char = pl and pl.Character
+                if char and char:FindFirstChild("HumanoidRootPart") then break end
+                task.wait(0.1)
+                waited2 += 0.1
+            end
+        end
+        loopThread = nil
+        setLoopStatusText(loopStatus, "Loop Nonaktif ❌")
+    end)
+end
+
+-- Toggle direct
+LoopTab:Toggle({
+    Title = "Loop Basecamp → Summit + Reset",
+    Value = false,
+    Callback = function(Value)
+        loopDirect = Value
+        loopSequential = false
+        if loopDirect then
+            setLoopStatusText(loopStatus, "Loop Aktif (Basecamp → Summit) ✅")
+            if not loopThread then runLoop("direct") end
+        else
+            setLoopStatusText(loopStatus, "Loop Nonaktif ❌")
+        end
+    end
+})
+
+-- Toggle sequential
+LoopTab:Toggle({
+    Title = "Loop Basecamp → CP1 … CP7→ Summit + Reset",
+    Value = false,
+    Callback = function(Value)
+        loopSequential = Value
+        loopDirect = false
+        if loopSequential then
+            setLoopStatusText(loopStatus, "Loop Aktif (Berurutan) ✅")
+            if not loopThread then runLoop("sequential") end
+        else
+            setLoopStatusText(loopStatus, "Loop Nonaktif ❌")
+        end
+    end
+})
+
+-- === TAB CREDITS ===
+local CreditsTab = Window:Tab({Title = "Credits", Icon = "star"})
+CreditsTab:Label({ Title = "📌 Script: Mount Salvatore (Final Safe)" })
+CreditsTab:Label({ Title = "👑 Author: TestTeam" })
+CreditsTab:Label({ Title = "🚀 TestTeam on top!" })
+CreditsTab:Label({ Title = "🫵🏻 More Script Sung Ke Saluran Boyy"})
